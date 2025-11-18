@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+</head>
+<body>
+   <center><p>
+Version: 1.0<br>
+Author: Shihab<br>
+Tech Stack: PHP – MySQL – HTML – CSS – JavaScript – XAMPP<br>
+
+1. Overview
+Pharmacy Sales System هو نظام بسيط لإدارة عمليات البيع في الصيدلية.<br>
+النظام يسمح للمستخدمين بإدارة الأدوية، إجراء المبيعات، وطباعة الفواتير بطريقة سريعة وسهلة، مع لوحة تحكم ومستخدمين مختلفين.
+
+2. System Features
+🔹 User Management
+تسجيل الدخول (Admin / Cashier).
+إدارة المستخدمين (Admin فقط).
+كل مستخدم عنده صلاحيات مختلفة.
+🔹 Product (Medicines) Management
+إضافة دواء جديد.
+تعديل بيانات دواء.
+حذف دواء.
+عرض قائمة الأدوية.
+متابعة المخزون (Stock Control).<br>
+تنبيه عند قرب انتهاء الكمية (future feature).
+🔹 Sales Module<br>
+اختيار الدواء من القائمة.
+تحديد الكمية.
+حساب السعر الكلي تلقائياً.
+تسجيل عملية البيع في النظام.
+تقليل الكمية من المخزون تلقائي.
+إنشاء فاتورة للعميل.
+🔹 Invoice System<br>
+توليد رقم فاتورة تلقائي.
+طباعة الفاتورة.
+حفظ الفاتورة في قاعدة البيانات.
+🔹 Reporting<br>
+تقرير المبيعات اليومية.
+تقرير المبيعات حسب المستخدم.
+تقرير الأدوية الناقصة (Stock Report).
+
+3. System Users<br>
+🔸 Admin
+إضافة/تعديل/حذف الأدوية
+إدارة المستخدمين
+الاطلاع على التقارير
+عمل المبيعات
+صلاحيات كاملة
+🔸 Cashier
+فقط يعمل مبيعات
+يطبع فواتير
+يشوف قائمة الأدوية بدون تعديل
+
+4. Technologies Used<br>
+Layer
+Tools
+Frontend
+HTML, CSS, JavaScript
+Backend
+PHP (Pure PHP)
+Database
+MySQL (via phpMyAdmin)
+Server
+XAMPP (Apache + MySQL)
+Design
+Bootstrap (اختياري)
+
+5. System Architecture<br>
+<br><br><br>
+   </center>
+pharmacy-system/<br>
+│<br>
+├── config/<br>
+│   └── db.php <br>        
+│<br>
+├── public/<br>
+│   ├── index.php         # Login page<br>
+│   ├── dashboard.php     # Home after login<br>
+│   ├── products.php      # Medicines management<br>
+│   ├── sales.php         # Make a sale<br>
+│   ├── invoice.php       # Print invoice<br>
+│   ├── users.php         # Manage users<br>
+│   └── logout.php<br>
+│<br>
+├── includes/<br>
+│   ├── header.php<br>
+│   ├── sidebar.php<br>
+│   └── functions.php<br>
+│<br>
+└── assets/<br>
+    ├── css/<br>
+    └── js/<br>
+<br>
+<center>
+6. Database Design<br>
+Database Name: pharmacy_db
+Tables
+
+1) users
+Stores system users.
+Column
+Type
+Description
+id
+INT (PK, AI)
+Unique ID
+name
+VARCHAR
+Full name
+username
+VARCHAR
+Login username
+password
+VARCHAR
+Hashed password
+role
+ENUM('admin','cashier')
+User type
+<br>
+2) products (Medicines)
+Stores pharmacy medicines.
+Column
+Type
+id
+INT (PK, AI)
+name
+VARCHAR
+price
+DECIMAL
+quantity
+INT
+expiry_date
+DATE
+<br>
+3) sales
+Records each sale.
+Column
+Type
+id
+INT (PK, AI)
+product_id
+INT (FK → products.id)
+quantity
+INT
+total_price
+DECIMAL
+sold_by
+INT (FK → users.id)
+date
+TIMESTAMP
+<br>
+4) invoices
+Stores invoice details.
+Column
+Type
+id
+INT
+sale_id
+INT
+invoice_number
+VARCHAR
+date
+TIMESTAMP
+<br>
+7. User Flow
+Admin Flow:
+Login → Dashboard → Manage Products → Manage Users → View Reports → Logout
+Cashier Flow:
+Login → Sales Page → Select product → Add quantity → Confirm sale → Print invoice → Logout
+<br>
+8. Business Logic
+When a sale happens:
+الكاشير يختار الدواء.
+يدخل الكمية.
+النظام يحسب السعر الكلي.
+يسجل العملية في جدول sales.
+يقلل المخزون في جدول products.
+ينشئ فاتورة ويسجلها في invoices.
+يظهر زر "Print Invoice".
+<br>
+9. Security Notes
+كل الصفحات محمية بـ session
+Session تُشيك الدور (admin/cashier)
+Hashing passwords باستخدام password_hash()
+Prevent SQL Injection using prepared statements
+<br>
+10. Future Enhancements
+دعم الباركود
+بحث سريع للأدوية
+إضافة خصومات
+دعم API
+استخدام React/Vue لاحقاً
+استخدام Laravel بدل PHP الخام
+</p>    
+</center>
+</body>
+</html>

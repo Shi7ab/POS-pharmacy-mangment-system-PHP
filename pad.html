@@ -1,0 +1,98 @@
+<?php
+session_start();
+if (!isset($_SESSION['user_id']) || $_SESSION['role'] != 'admin') {
+    die("Access denied!");
+}
+
+include_once "../config/db.php";
+
+// ===== 1) إجمالي المبيعات =====
+$sales_total = $conn->query("SELECT SUM(total) as total FROM sales")->fetch_assoc()['total'] ?? 0;
+
+// ===== 2) عدد الفواتير =====
+$invoice_count = $conn->query("SELECT COUNT(*) as c FROM sales")->fetch_assoc()['c'] ?? 0;
+
+// ===== 3) مبيعات كل كاشير =====
+$cashiers = $conn->query("
+    SELECT users.username, SUM(sales.total) as total_sales, COUNT(sales.id) as invoices
+    FROM sales
+    JOIN users ON users.id = sales.user_id
+    GROUP BY sales.user_id
+");
+
+// ===== 4) المنتجات =====
+$products = $conn->query("SELECT * FROM products ORDER BY id DESC");
+?>
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Admin Dashboard</title>
+    <style>
+        body{font-family: Arial; padding:20px;}
+        table{width:100%; border-collapse: collapse; margin-top:15px;}
+        table, th, td{border:1px solid #ccc; padding:10px; text-align:left;}
+        th{background:#eee;}
+        .box{padding:15px; border:1px solid #aaa; margin-bottom:15px;}
+        .btn{padding:8px 14px; background:#000; color:#fff; text-decoration:none; border-radius:5px;}
+    </style>
+</head>
+
+<body>
+
+<h1>Admin Dashboard</h1>
+
+<a href="dashboard.php" class="btn">⬅ Back</a>
+<a href="logout.php" class="btn">Logout</a>
+
+<div class="box">
+    <h2>📌 System Summary</h2>
+    <p><b>Total Sales:</b> <?php echo number_format($sales_total, 2); ?> Egp</p>
+    <p><b>Total Invoices:</b> <?php echo $invoice_count; ?></p>
+</div>
+
+<div class="box">
+    <h2>👥 Cashiers Performance</h2>
+    <table>
+        <tr>
+            <th>Cashier</th>
+            <th>Total Sales</th>
+            <th>Invoices</th>
+        </tr>
+        <?php while($c = $cashiers->fetch_assoc()): ?>
+        <tr>
+            <td><?= $c['username'] ?></td>
+            <td><?= number_format($c['total_sales'],2) ?> Egp</td>
+            <td><?= $c['invoices'] ?></td>
+        </tr>
+        <?php endwhile; ?>
+    </table>
+</div>
+
+<div class="box">
+    <h2>📦 Products</h2>
+    <table>
+        <tr>
+            <th>ID</th>
+            <th>Name</th>
+            <th>Qty</th>
+            <th>Price</th>
+            <th>Actions</th>
+        </tr>
+        <?php while($p = $products->fetch_assoc()): ?>
+        <tr>
+            <td><?= $p['id'] ?></td>
+            <td><?= $p['name'] ?></td>
+            <td><?= $p['quantity'] ?></td>
+            <td><?= number_format($p['price'],2) ?></td>
+            <td>
+                <a class="btn" href="update_product.php?id=<;?= $p['id'] ?>">Edit</a>
+            </td>
+        </tr>
+        <?php endwhile; ?>
+    </table>
+
+</div>
+
+</body>
+</html>
