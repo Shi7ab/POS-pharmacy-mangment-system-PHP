@@ -1,68 +1,88 @@
 <?php
-include_once "../config/db.php";
 session_start();
+include_once "../config/db.php";
 
-// تأكد أن المستخدم مسجل دخول
+// =========================
+// Session timeout (15 min)
+// =========================
+$timeout = 900;
+if (isset($_SESSION['last_activity']) && (time() - $_SESSION['last_activity']) > $timeout) {
+    session_unset();
+    session_destroy();
+    header("Location: login.php");
+    exit();
+}
+$_SESSION['last_activity'] = time();
+
+// =========================
+// Check login
+// =========================
 if (!isset($_SESSION['user_id'])) {
     header("Location: login.php");
     exit();
 }
 
 $user_id = $_SESSION['user_id'];
-$username = $_SESSION['username'];
+ 
 
-// ===== 1) جلب الشفت المفتوح للكاشير =====
-$sql_shift = "SELECT * FROM shifts WHERE user_id = ? AND end_time IS NULL ORDER BY id DESC LIMIT 1";
+// =====================================================
+// 1) GET OPEN SHIFT FOR THIS USER
+// =====================================================
+$sql_shift = "
+    SELECT * FROM shifts
+    WHERE user_id = ? AND status = 'open'
+    ORDER BY id DESC
+    LIMIT 1
+";
 $stmt = $conn->prepare($sql_shift);
 $stmt->bind_param("i", $user_id);
 $stmt->execute();
 $shift = $stmt->get_result()->fetch_assoc();
-$stmt->close();
 
 if (!$shift) {
-    die("<h2 style='color:red'>❌ No active shift. Please open a shift first.</h2><a href='start_shift.php'>Open Shift</a>");
+    header("Location:start_shift.php");
+    exit();
 }
 
 $shift_id = $shift['id'];
-$shift_type = $shift['type'];
-$start_time = $shift['start_time'];
 
-// ===== 2) حساب إجمالي المبيعات وعدد الفواتير =====
-$sql_summary = "SELECT SUM(total) AS total_sales, COUNT(*) AS invoice_count FROM sales WHERE user_id = ? AND shift_id = ?";
-$stmt = $conn->prepare($sql_summary);
-if(!$stmt){ die("Prepare failed: (" . $conn->errno . ") " . $conn->error); }
-$stmt->bind_param("ii", $user_id, $shift_id);
-$stmt->execute();
-$summary = $stmt->get_result()->fetch_assoc();
-$stmt->close();
+
+// =====================================================
+// 2) CALCULATE SUMMARY FROM SALES TABLE
+// =====================================================
+$sql_summary = "
+    SELECT
+        SUM(total) AS total_sales,
+        COUNT(*) AS total_invoices,
+        sold_by
+    FROM sales
+    WHERE shift_id = ?
+";
+$stmt2 = $conn->prepare($sql_summary);
+$stmt2->bind_param("i", $shift_id);
+$stmt2->execute();
+$summary = $stmt2->get_result()->fetch_assoc();
 
 $total_sales = $summary['total_sales'] ?? 0;
-$invoice_count = $summary['invoice_count'] ?? 0;
+$total_invoices = $summary['total_invoices'] ?? 0;
+ 
 
-// ===== 3) جلب تفاصيل الفواتير =====
-$sql_invoices = "SELECT id, total, created_at FROM sales WHERE user_id = ? AND shift_id = ? ORDER BY created_at DESC";
-$stmt = $conn->prepare($sql_invoices);
-if(!$stmt){ die("Prepare failed: (" . $conn->errno . ") " . $conn->error); }
-$stmt->bind_param("ii", $user_id, $shift_id);
-$stmt->execute();
-$invoices = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
-$stmt->close();
+$username = $_SESSION['username'];
 
-// ===== 4) إغلاق الشفت =====
-if (isset($_POST['close_shift'])) {
-    $sql_close = "UPDATE shifts SET end_time = NOW(), total_sales = ?, invoice_count = ? WHERE id = ?";
-    $stmt = $conn->prepare($sql_close);
-    $stmt->bind_param("dii", $total_sales, $invoice_count, $shift_id);
-    $stmt->execute();
-    $stmt->close();
+// =====================================================
+// 3) GET ALL SALES (INVOICES) IN THIS SHIFT
+// =====================================================
+$sql_sales = "
+    SELECT id, product_id, quantity, total_price, sold_by, created_at
+    FROM sales
+    WHERE shift_id = ?
+    ORDER BY id DESC
+";
+$stmt3 = $conn->prepare($sql_sales);
+$stmt3->bind_param("i", $shift_id);
+$stmt3->execute();
+$sales = $stmt3->get_result();
 
-    
-   
-    // echo "<h2>✔ Shift closed successfully!</h2><a href='dashboard.php'>Back to Dashboard</a>";
-     header("Location:close_shift.php");
-
-    exit();
-}
 ?>
 
 <!DOCTYPE html>
@@ -70,67 +90,62 @@ if (isset($_POST['close_shift'])) {
 <head>
     <title>Shift Report</title>
     <style>
-          body { font-family: Arial; background: #f5f5f5; }
-        .container {
-            width: 900px; margin: 30px auto; background: #fff;
-            padding: 20px; border-radius: 8px; box-shadow: 0 0 10px #ddd;
-        }
-        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
-        th, td { padding: 12px; border: 1px solid #ccc; text-align: center; }
-        th { background: #007bff; color: white; }
+        body { font-family: Arial; background:#f4f4f4; padding:20px; }
+        .box { background:white; padding:20px; border-radius:8px; margin-bottom:20px; }
+        table { width:100%; border-collapse: collapse; margin-top:10px; }
+        th, td { border:1px solid #ccc; padding:10px; text-align:left; }
+        th { background:#eee; }
         .btn {
-             cursor: pointer; padding: 6px 12px; border-radius: 4px; background: #007bff; color: white;
+            cursor: pointer; text-decoration:none; padding: 6px 14px; border:none; border-radius: 4px; background: #007bff; color: white;
         }
-        .back { background: #555; }
-        .form-box { margin-bottom: 20px; }
-        input { padding: 8px; width: 200px; margin-right: 10px; }
+        .back { background: #555;  }
     </style>
 </head>
 <body>
-<div class="container">
-<h1>Shift Report</h1>
-<a href='dashboard.php' class="btn back">⬅ Back</a>
 
-<div class='form-box '>
-    <h2>Cashier: <?= htmlspecialchars($username) ?></h2>
-    <p><b>Shift Type:</b> <?= ucfirst($shift_type) ?></p>
-    <p><b>Start Time:</b> <?= $start_time ?></p>
+<div class="box">
+    <h2>Shift Report</h2>
+    <a href="dashboard.php" class="btn back">⬅ Back</a>
+    <p><strong>cashier name:</strong> <?php echo $username; ?></p>
+    <p><strong>Shift ID:</strong> <?php echo $shift_id; ?></p>
+    <p><strong>Shift Type:</strong> <?php echo $shift['type']; ?></p>
+    <p><strong>Start Time:</strong> <?php echo $shift['start_time']; ?></p>
+    <p><strong>Status:</strong> <?php echo $shift['status']; ?></p>
 </div>
 
-<div class='form-box'>
-    <h2>Summary</h2>
-    <p><b>Total Sales:</b> <?= number_format($total_sales,2) ?> SDG</p>
-    <p><b>Invoice Count:</b> <?= $invoice_count ?></p>
+<div class="box">
+    <h3>Summary</h3>
+    <p><strong>Total Sales:</strong> <?php echo $total_sales; ?></p>
+    <p><strong>Total Invoices:</strong> <?php echo $total_invoices; ?></p>
 </div>
 
-<div class='box'>
-    <h2>Invoices</h2>
+<div class="box">
+    <h3>Invoices in This Shift</h3>
+
     <table>
         <tr>
             <th>Invoice ID</th>
+            <th>Product ID</th>
+            <th>Qty</th>
             <th>Total</th>
+            <th>Sold By</th>
             <th>Date</th>
         </tr>
-        <?php if($invoices): ?>
-            <?php foreach($invoices as $inv): ?>
-                <tr>
-                    <td><?= $inv['id'] ?></td>
-                    <td><?= number_format($inv['total'],2) ?> SDG</td>
-                    <td><?= $inv['created_at'] ?></td>
-                </tr>
-            <?php endforeach; ?>
-        <?php else: ?>
-            <tr><td colspan='3'>No invoices for this shift.</td></tr>
-        <?php endif; ?>
-    </table>
+
+        <?php while ($row = $sales->fetch_assoc()): ?>
+            <tr>
+                <td><?php echo $row['id']; ?></td>
+                <td><?php echo $row['product_id']; ?></td>
+                <td><?php echo $row['quantity']; ?></td>
+                <td><?php echo $row['total_price']; ?></td>
+                <td><?php echo $row['sold_by']; ?></td>
+                <td><?php echo $row['created_at']; ?></td>
+            </tr>
+        <?php endwhile; ?>
+
+    </table> <br>
+    <a href="end_shift.php" class='btn'>close shift</a>
 </div>
 
-<div class='box'>
-    <form method='POST'>
-        <button type='submit' name='close_shift' class='btn'>Close Shift</button>
-    </form>
-</div>
-</div>
 </body>
 </html>
-

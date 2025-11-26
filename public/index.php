@@ -1,12 +1,14 @@
 <?php
-session_start();
+ session_start();
 require_once "../config/db.php";
 
 $error = "";
 
 if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     $username = $_POST['username'];
-    $password = $_POST['password'];
+    // $password = hash('crypt(snkc84tvb9,f? , $_POST['password']);
+    $password =  $_POST['password'];
+    // $hashed = password_hash($password, PASSWORD_DEFAULT);
 
     $query = "SELECT * FROM users WHERE username = ?";
     $stmt = $conn->prepare($query);
@@ -16,7 +18,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
 
     if ($result->num_rows == 1) {
         $user = $result->fetch_assoc();
-
+            
         if (password_verify($password, $user['password'])) {
 
             $_SESSION['user_id']  = $user['id'];

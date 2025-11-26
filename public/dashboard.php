@@ -1,7 +1,8 @@
 <?php
 session_start();
+include_once "../config/db.php";
 
-$timeout_duration = 1800;
+$timeout_duration = 1000;
 
 if (isset($_SESSION['last_activity'])) {
     # code...
@@ -16,21 +17,40 @@ if (isset($_SESSION['last_activity'])) {
 }
 $_SESSION['last_activity'] = time();
 
-// لو الزول ما عامل لوق إن، رجّعو للـ Login
-if (!isset($_SESSION['user_id'])) {
+
+
+if(!isset($_SESSION['user_id'])){
     header("Location: index.php");
-    exit;
+    exit();
 }
 
+$user_id = $_SESSION['user_id'];
 $username = $_SESSION['username'];
-$role = $_SESSION['role'];
+
+// تحقق من وجود شفت مفتوح
+$sql_shift = "SELECT * FROM shifts WHERE user_id = ?  ORDER BY start_time DESC LIMIT 1";
+$stmt = $conn->prepare($sql_shift);
+$stmt->bind_param("i", $user_id);
+$stmt->execute();
+$result_shift = $stmt->get_result();
+
+$shift_open = false;
+$shift_type = '';
+$shift_id = '';
+if($result_shift->num_rows > 0){
+    $shift_open = true;
+    $shift = $result_shift->fetch_assoc();
+    $shift_type = $shift['type']; // لو عندك عمود shift_type (morning/evening)
+    $shift_id = $shift['id'];
+}
 ?>
 
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
+    <meta charset="UTF-8">
     <title>Dashboard</title>
-    <style>
+      <style>
         body {
             font-family: Arial;
             background: #f5f5f5;
@@ -71,30 +91,25 @@ $role = $_SESSION['role'];
     </style>
 </head>
 <body>
-
-<div class="container">
-    <h1>Welcome, <?= $username ?> 👋</h1>
-    <p>You are logged in as: <strong><?= strtoupper($role) ?></strong></p>
-    <hr>
     
-   <!-- <?php if(!isset($_SESSION['shift_id'])): ?>  -->
-    <!-- <a href="start_shift.php" class="btn">Start Shift</a>  -->
-     <!-- <?php else: ?>  -->
-        <!-- <a href="end_shift.php" class="btn btn-danger">End Shift</a>  -->
-    <!-- <?php endif; ?>  -->
-    
+    <div class="container">
+        <h1>Welcome, <?= $username ?> 👋</h1>
+        <?php if($shift_open): ?>
+            <p>You have an open shift: <strong><?= htmlspecialchars($shift_type) ?></strong></p>
+            <a href="shift_report.php?shift_id=<?= htmlspecialchars($shift_id) ?>" class="btn btn-primary">View Shift Report🖼️</a>
+        <?php else: ?>
+            <a href="start_shift.php" class="btn btn-success">Start Shift</a>
+        <?php endif; ?>
 
-    <a class="btn" href="products.php">📦 Manage Products</a>
-    <a class="btn" href="sales.php">💵 New Sale</a>
-    
-    <?php if ($role == 'admin'): ?>
-        <a class="btn" href="users.php">👤 Manage Users</a>
-        <a class="btn" href="admin_dashboard.php">Admin Dashboard</a>
-
-    <?php endif; ?>
-
-    <a class="btn logout" href="logout.php">🚪 Logout</a>
-</div>
-
+        <!-- باقي الـ buttons -->
+        <a href="sales.php" class="btn btn-info">Sales🎈</a>
+        <a href="products.php" class="btn btn-warning">Products🚀</a>
+        <?php if($_SESSION['role'] === 'admin'): ?>
+            <a href="users.php" class="btn btn-danger">Mange Users👨‍💼</a>
+            <a href="admin_dashboard.php" class="btn btn-danger">Admin Dashboard🥷</a>
+        <?php endif; ?>
+        <a href="logout.php" class=" btn logout">Logout</a>
+    </div>
 </body>
 </html>
+

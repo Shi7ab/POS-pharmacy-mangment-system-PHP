@@ -1,68 +1,86 @@
 <?php
+include_once "../config/db.php";
 session_start();
-if (!isset($_SESSION['user_id'])) die("Access denied!");
 
-include_once "..//config/db.php";
+if (!isset($_SESSION['user_id'])) {
+    header("Location: login.php");
+    exit;
+}
 
 $user_id = $_SESSION['user_id'];
 
-// هل عنده شفت مفتوح؟
-$active = $conn->query("
-    SELECT * FROM shifts
-    WHERE user_id = $user_id AND end_time IS NULL
-")->fetch_assoc();
+$error = '';
 
-if ($active) {
-    // عنده شفت مفتوح → امشي لي تقرير الشفت
-    header("Location: shift_report.php");
+
+$sql_shift = "SELECT * FROM shifts WHERE user_id = ?  LIMIT 1";
+$stmt = $conn->prepare($sql_shift);
+$stmt->bind_param("i", $user_id);
+$stmt->execute();
+$result_shift = $stmt->get_result();
+
+$shift_open = $result_shift->num_rows > 1;
+ 
+
+echo $shift_open;
+if ($shift_open) {
+    # code...
+    header("Location:shift_report.php=$shift_id");
     exit;
+}else{
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+
+    $shift_type = $_POST['shift_type'] ?? '';
+    if ($shift_type !== 'Morning' && $shift_type !== 'Evening') {
+        $error = "اختيار الشفت غير صالح.";
+    } else {
+        $start_time = date("Y-m-d H:i:s");
+
+        $sql = "INSERT INTO shifts (user_id, type, start_time, end_time, total_sales, invoice_count) VALUES (?, ?, ?, NULL, 0, 0)";
+        $stmt = $conn->prepare($sql);
+        if (!$stmt) die("Prepare failed: " . $conn->error);
+
+        $stmt->bind_param("iss", $user_id, $shift_type, $start_time);
+
+        if ($stmt->execute()) {
+            $shift_id = $stmt->insert_id;
+            header("Location: shift_report.php?shift_id=$shift_id");
+            exit;
+        } else {
+            $error = "Execute failed: " . $stmt->error;
+        }
+    }
 }
-
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $type = $_POST['type'];
-    $conn->query("INSERT INTO shifts (user_id, type) VALUES ($user_id, '$type')");
-    header("Location: shift_report.php");
-    exit;
 }
 ?>
 <!DOCTYPE html>
-<html lang="en">
+<html>
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>start shift</title>
-      <style>
-       body { font-family: Arial; background: #f5f5f5; }
-        .container {
-            width: 900px; margin: 30px auto; background: #fff;
-            padding: 20px; border-radius: 8px; box-shadow: 0 0 10px #ddd;
-        }
-        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
-        th, td { padding: 12px; border: 1px solid #ccc; text-align: center; }
-        th { background: #007bff; color: white; }
-        .btn {
-             cursor: pointer; border:none; padding: 6px 12px; border-radius: 4px; background: #007bff; color: white;
-        }
-        
-        .form-box { margin-bottom: 20px; }
-        select { padding: 8px; width: 200px; margin-right: 10px; }
+    <meta charset="utf-8">
+    <title>Start Shift</title>
+    <style>
+        body{font-family: Arial; padding:20px; direction: rtl;}
+        .form-box{max-width:300px;margin:auto;border:1px solid #ccc;padding:20px;border-radius:6px;background:#f9f9f9;}
+        label, select, button{display:block;width:100%;margin-bottom:10px;}
+        button{padding:10px;background:#007bff;color:#fff;border:none;border-radius:4px;cursor:pointer;}
+        .error{color:red;}
     </style>
 </head>
 <body>
-    <div class="container">
-        <a href="dashboard.php" class="btn">⬅ Back</a>
+
+ 
+
+<div class="form-box">
+    <?php if($error) echo "<p class='error'>$error</p>"; ?>
     <form method="POST">
-        <h2>Start Shift</h2>
-    
-        <label>Select Shift:</label><br>
+        <label>نوع الشفت:</label>
         <select name="shift_type" required>
-            <option value="morning">Morning Shift</option>
-            <option value="evening">Evening Shift</option>
+            <option value="">اختر النوع</option>
+            <option value="Morning">Morning</option>
+            <option value="Evening">Evening</option>
         </select>
-    
-        <br><br>
-        <button type="submit" class="btn">Start Shift</button>
+        <button type="submit">ابدأ الشفت</button>
     </form>
-    </div>
+</div>
+
 </body>
 </html>

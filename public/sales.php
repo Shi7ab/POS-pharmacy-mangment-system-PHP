@@ -35,6 +35,19 @@ if (isset($_POST['add_sale'])) {
     // header("Location: sales.php?success=1");
     header("Location: invoice.php?sale_id=$sale_id");
 
+    // ===============================
+    // INSERT INTO invoices
+    // ===============================
+    $invoice_sql = "INSERT INTO invoices (sale_id, total_amount, created_at, user_id, shift_id)
+                    VALUES (?, ?, NOW(), ?, ?)";
+    $invoice_stmt = $conn->prepare($invoice_sql);
+    $invoice_stmt->bind_param("idii", $sale_id, $total_price, $user_id, $shift_id);
+
+    if (!$invoice_stmt->execute()) {
+        echo "Invoice Error: " . $invoice_stmt->error;
+        exit();
+    };
+
     exit();
 }
 
@@ -46,6 +59,9 @@ $sales = $conn->query("
     JOIN users u ON s.sold_by = u.id
     ORDER BY s.created_at DESC
 ")->fetch_all(MYSQLI_ASSOC);
+ 
+
+
 ?>
 
 <!DOCTYPE html>
@@ -83,7 +99,7 @@ $sales = $conn->query("
 <a href="dashboard.php" class="btn back">⬅ Back</a>
 <div class="form-box">
     <h2>Add Sale</h2>
-    <form method="POST">
+    <form method="POST" action="add_sale.php">
         <label>Product:</label>
         <select name="product_id" required>
             <?php
